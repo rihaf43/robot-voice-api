@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: robot-voice-api
+    runtime: python3
+    plan: free
+    region: singapore
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DEVICE_TOKEN
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-3.8-flash,gemini-3.7-flash,gemini-3.1-flash-lite
+      - key: USE_VERTEXAI
+        value: "false"
+      - key: DEFAULT_TTS_VOICE
+        value: en-US-AriaNeural

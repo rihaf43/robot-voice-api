@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice API Studio — STT &amp; TTS</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-alt: #1a233d;
+      --border: #263253;
+      --text: #e8edf7;
+      --muted: #9aa7c7;
+      --accent: #5b8cff;
+      --accent-hover: #4778ef;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 980px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card.full { grid-column: 1 / -1; }
+    h2 { margin: 0; font-size: 1.1rem; }
+    label { font-size: 0.85rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    textarea, select, input[type="text"], input[type="file"] {
+      width: 100%;
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 0.92rem;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      transition: background 0.15s ease;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button.recording { background: var(--danger); }
+    .output {
+      background: #0d1324;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 60px;
+      font-size: 0.92rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    audio { width: 100%; margin-top: 4px; }
+    pre {
+      margin: 0;
+      background: #0d1324;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      color: #cbd5f5;
+    }
+    .status { font-size: 0.82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Voice API Studio</h1>
+        <div class="subtitle">Free Speech-to-Text (Gemini) + Text-to-Speech (edge-tts)</div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <a href="/docs" target="_blank" style="color:#8ab4ff; text-decoration:none; font-size:0.9rem;">Swagger Docs (/docs)</a>
+        <span id="healthBadge" class="badge">Checking server...</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Speech-to-Text -->
+      <section class="card">
+        <h2>1. Speech-to-Text (<code>POST /stt</code>)</h2>
+        <div>
+          <label for="sttLanguage">Language hint (optional)</label>
+          <input id="sttLanguage" type="text" placeholder="e.g. English, Hindi, Arabic" />
+        </div>
+        <div class="row">
+          <button id="sttRecordBtn" type="button">Record Mic</button>
+          <span id="sttStatus" class="status">Idle</span>
+        </div>
+        <div style="background:#0d1324;border:1px solid var(--border);border-radius:8px;height:10px;overflow:hidden;">
+          <div id="sttLevelBar" style="height:100%;width:0%;background:var(--success);transition:width 0.08s linear;"></div>
+        </div>
+        <audio id="sttRecordedPreview" controls style="display:none;"></audio>
+        <div>
+          <label for="sttFile">Or upload an audio file (.wav, .mp3, .webm, .m4a)</label>
+          <input id="sttFile" type="file" accept="audio/*" />
+        </div>
+        <button id="sttUploadBtn" type="button" class="secondary">Transcribe Selected File</button>
+        <div>
+          <label>Transcript</label>
+          <div id="sttOutput" class="output">Transcript will appear here...</div>
+        </div>
+      </section>
+
+      <!-- Text-to-Speech -->
+      <section class="card">
+        <h2>2. Text-to-Speech (<code>POST /tts</code>)</h2>
+        <div>
+          <label for="ttsVoice">Voice</label>
+          <select id="ttsVoice">
+            <option value="en-US-AriaNeural">en-US-AriaNeural (loading more...)</option>
+          </select>
+        </div>
+        <div>
+          <label for="ttsText">Text to speak</label>
+          <textarea id="ttsText">Hello! Your free Speech-to-Text and Text-to-Speech API is working.</textarea>
+        </div>
+        <div class="row">
+          <button id="ttsBtn" type="button">Speak</button>
+          <span id="ttsStatus" class="status">Ready</span>
+        </div>
+        <audio id="ttsPlayer" controls></audio>
+      </section>
+
+      <!-- Voice Chat -->
+      <section class="card full">
+        <h2>3. Voice Chat (<code>POST /voice-chat</code>) — Speak &rarr; Gemini &rarr; Spoken Reply</h2>
+        <div class="row">
+          <button id="chatRecordBtn" type="button">Record Voice Question</button>
+          <span id="chatStatus" class="status">Click to record, click again to send</span>
+        </div>
+        <div class="grid" style="gap:12px;">
+          <div>
+            <label>You said</label>
+            <div id="chatTranscript" class="output">...</div>
+          </div>
+          <div>
+            <label>Gemini replied</label>
+            <div id="chatReply" class="output">...</div>
+          </div>
+        </div>
+        <audio id="chatPlayer" controls></audio>
+      </section>
+
+      <!-- API Examples -->
+      <section class="card full">
+        <h2>Quick API Examples (<code>curl</code>)</h2>
+        <pre># 1. Speech-to-Text
+curl -X POST http://127.0.0.1:8000/stt -F "file=@sample.mp3"
+
+# 2. Text-to-Speech
+curl -X POST http://127.0.0.1:8000/tts -H "Content-Type: application/json" ^
+  -d "{\"text\":\"Hello from my API\",\"voice\":\"en-US-AriaNeural\"}" --output speech.mp3</pre>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const healthBadge = document.getElementById("healthBadge");
+    const ttsVoice = document.getElementById("ttsVoice");
+
+    async function init() {
+      try {
+        const res = await fetch("/health");
+        const data = await res.json();
+        healthBadge.textContent = data.gemini_configured
+          ? `Online • ${data.model} (${data.auth_mode})`
+          : "Missing GEMINI_API_KEY";
+        if (data.gemini_configured) healthBadge.classList.add("ok");
+      } catch {
+        healthBadge.textContent = "Server unreachable";
+      }
+
+      try {
+        const vRes = await fetch("/voices");
+        const vData = await vRes.json();
+        ttsVoice.innerHTML = "";
+        for (const v of vData.voices) {
+          const opt = document.createElement("option");
+          opt.value = v.name;
+          opt.textContent = `${v.name} (${v.gender}, ${v.locale})`;
+          if (v.name === "en-US-AriaNeural") opt.selected = true;
+          ttsVoice.appendChild(opt);
+        }
+      } catch {
+        // Keep default option on failure
+      }
+    }
+
+    function encodeWav(samples, sampleRate) {
+      const targetRate = 16000;
+      const ratio = sampleRate / targetRate;
+      const newLength = Math.max(1, Math.round(samples.length / ratio));
+      const downsampled = new Float32Array(newLength);
+      for (let i = 0; i < newLength; i++) {
+        const idx = Math.min(samples.length - 1, Math.floor(i * ratio));
+        downsampled[i] = samples[idx];
+      }
+
+      const buffer = new ArrayBuffer(44 + downsampled.length * 2);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + downsampled.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, targetRate, true);
+      view.setUint32(28, targetRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, downsampled.length * 2, true);
+
+      let offset = 44;
+      for (let i = 0; i < downsampled.length; i++) {
+        const s = Math.max(-1, Math.min(1, downsampled[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
+      return new Blob([view], { type: "audio/wav" });
+    }
+
+    function createMicRecorder(button, statusEl, levelBarEl, previewEl, onAudioReady) {
+      let recording = false;
+      let stream = null;
+      let audioCtx = null;
+      let source = null;
+      let processor = null;
+      let pcmChunks = [];
+
+      button.addEventListener("click", async () => {
+        if (recording) {
+          recording = false;
+          button.classList.remove("recording");
+          button.textContent = button.dataset.idleLabel;
+          if (levelBarEl) levelBarEl.style.width = "0%";
+          statusEl.textContent = "Encoding WAV...";
+
+          if (processor) processor.disconnect();
+          if (source) source.disconnect();
+          const sampleRate = audioCtx ? audioCtx.sampleRate : 16000;
+          if (audioCtx) await audioCtx.close();
+          if (stream) stream.getTracks().forEach((t) => t.stop());
+
+          const totalLen = pcmChunks.reduce((acc, c) => acc + c.length, 0);
+          if (totalLen < 1600) {
+            statusEl.textContent = "Recording too short — speak for at least 1 second.";
+            return;
+          }
+          const merged = new Float32Array(totalLen);
+          let pos = 0;
+          for (const c of pcmChunks) {
+            merged.set(c, pos);
+            pos += c.length;
+          }
+          const wavBlob = encodeWav(merged, sampleRate);
+          if (previewEl) {
+            previewEl.src = URL.createObjectURL(wavBlob);
+            previewEl.style.display = "block";
+          }
+          await onAudioReady(wavBlob);
+          return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          statusEl.textContent = "Mic unavailable here. Open http://127.0.0.1:8000/ in Chrome/Edge or upload an audio file.";
+          return;
+        }
+
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioCtx();
+          source = audioCtx.createMediaStreamSource(stream);
+          processor = audioCtx.createScriptProcessor(4096, 1, 1);
+          pcmChunks = [];
+
+          processor.onaudioprocess = (e) => {
+            if (!recording) return;
+            const input = e.inputBuffer.getChannelData(0);
+            pcmChunks.push(new Float32Array(input));
+            if (levelBarEl) {
+              let peak = 0;
+              for (let i = 0; i < input.length; i++) {
+                const abs = Math.abs(input[i]);
+                if (abs > peak) peak = abs;
+              }
+              levelBarEl.style.width = `${Math.min(100, Math.round(peak * 250))}%`;
+            }
+          };
+
+          source.connect(processor);
+          processor.connect(audioCtx.destination);
+          recording = true;
+          button.dataset.idleLabel = button.textContent;
+          button.textContent = "Stop Recording";
+          button.classList.add("recording");
+          statusEl.textContent = "Recording... speak now";
+        } catch (err) {
+          statusEl.textContent = `Mic error: ${err.name || ""} ${err.message}`;
+        }
+      });
+    }
+
+    async function sendToStt(blobOrFile, filename) {
+      const sttStatus = document.getElementById("sttStatus");
+      const sttOutput = document.getElementById("sttOutput");
+      const lang = document.getElementById("sttLanguage").value.trim();
+
+      const form = new FormData();
+      form.append("file", blobOrFile, filename);
+      if (lang) form.append("language", lang);
+
+      sttStatus.textContent = `Transcribing (${Math.round(blobOrFile.size / 1024)} KB)...`;
+      try {
+        const res = await fetch("/stt", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "STT request failed");
+        sttOutput.textContent = data.text || "(no speech detected — check your recorded audio preview above)";
+        sttStatus.textContent = `Done (${data.model})`;
+      } catch (err) {
+        sttOutput.textContent = `Error: ${err.message}`;
+        sttStatus.textContent = "Failed";
+      }
+    }
+
+    createMicRecorder(
+      document.getElementById("sttRecordBtn"),
+      document.getElementById("sttStatus"),
+      document.getElementById("sttLevelBar"),
+      document.getElementById("sttRecordedPreview"),
+      (blob) => sendToStt(blob, "recording.wav")
+    );
+
+    document.getElementById("sttUploadBtn").addEventListener("click", () => {
+      const fileInput = document.getElementById("sttFile");
+      if (!fileInput.files.length) {
+        document.getElementById("sttStatus").textContent = "Pick an audio file first.";
+        return;
+      }
+      const file = fileInput.files[0];
+      sendToStt(file, file.name);
+    });
+
+    document.getElementById("ttsBtn").addEventListener("click", async () => {
+      const statusEl = document.getElementById("ttsStatus");
+      const player = document.getElementById("ttsPlayer");
+      const text = document.getElementById("ttsText").value;
+      const voice = ttsVoice.value;
+
+      statusEl.textContent = "Generating audio...";
+      try {
+        const res = await fetch("/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, voice }),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || "TTS request failed");
+        }
+        const blob = await res.blob();
+        player.src = URL.createObjectURL(blob);
+        await player.play();
+        statusEl.textContent = "Done";
+      } catch (err) {
+        statusEl.textContent = `Error: ${err.message}`;
+      }
+    });
+
+    createMicRecorder(
+      document.getElementById("chatRecordBtn"),
+      document.getElementById("chatStatus"),
+      null,
+      null,
+      async (blob) => {
+        const statusEl = document.getElementById("chatStatus");
+        const transcriptEl = document.getElementById("chatTranscript");
+        const replyEl = document.getElementById("chatReply");
+        const player = document.getElementById("chatPlayer");
+
+        const form = new FormData();
+        form.append("file", blob, "question.wav");
+        form.append("voice", ttsVoice.value);
+
+        statusEl.textContent = "Thinking & speaking...";
+        try {
+          const res = await fetch("/voice-chat", { method: "POST", body: form });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Voice chat failed");
+          transcriptEl.textContent = data.transcript || "(empty)";
+          replyEl.textContent = data.reply || "";
+          player.src = `data:${data.mime_type};base64,${data.audio_base64}`;
+          await player.play();
+          statusEl.textContent = `Done (${data.model || "ok"})`;
+        } catch (err) {
+          replyEl.textContent = `Error: ${err.message}`;
+          statusEl.textContent = "Failed";
+        }
+      }
+    );
+
+    init();
+  </script>
+</body>
+</html>
